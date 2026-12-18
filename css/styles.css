@@ -142,3 +142,27 @@ input[type=file]{display:none}
 @media (orientation:portrait){.side .frame{height:auto;width:min(42vw,320px)}}
 @media (max-height:420px){.top{padding:4px 0}.form{gap:6px}.prev{width:64px;height:64px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+
+
+/* ===== suspense / tense draw states ===== */
+#arena.tense .sides{animation:shakeHard .13s infinite}
+#arena.tense .bg::before{animation-duration:.22s}
+#arena.tense .bg::after{animation-duration:.26s}
+#arena.tense .vs{animation:pulse .5s infinite}
+#arena.tense .draw-banner{animation-duration:.16s}
+
+/* red vignette that pulses as tension peaks */
+#arena.tense::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:7;
+  background:radial-gradient(ellipse at center,transparent 42%,rgba(255,50,16,.2) 100%);
+  animation:vignettePulse .35s infinite alternate;
+}
+
+@keyframes shakeHard{
+  0%,100%{transform:translate(0,0)}
+  20%{transform:translate(-11px,7px)}
+  40%{transform:translate(10px,-8px)}
+  60%{transform:translate(-8px,-6px)}
+  80%{transform:translate(8px,8px)}
+}
+@keyframes vignettePulse{to{opacity:.6}}
