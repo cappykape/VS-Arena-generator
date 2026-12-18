@@ -20,7 +20,7 @@ Just open `index.html` — or drop the folder into [Netlify Drop](https://app.ne
 
 This app is hosted on **GitHub Pages**, so you can play it right in your browser — no download needed.
 
-> 🔗 **Play here:** `https://<your-username>.github.io/<your-repo>/`
+> 🔗 **Play here:** https://cappykape.github.io/VS-Arena-generator/
 
 To enable it yourself: push the files to a GitHub repo → **Settings → Pages** → set source to the `main` branch (root) → save.
 
