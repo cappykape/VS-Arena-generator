@@ -7,6 +7,7 @@ class ArenaUI {
   constructor(sound) {
     this.sound = sound;
     this._animating = false;
+    this._skipRequested = false;
     this._toastTimer = null;
     this._pendingImg = null;
 
@@ -114,7 +115,6 @@ class ArenaUI {
     this.els.prev.textContent = dataUrl ? '' : '📷';
   }
 
-  /** Crop a chosen file to a 420×420 face-centred square data URL. */
   cropImage(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
@@ -222,9 +222,54 @@ class ArenaUI {
     go.textContent = this._goLabel(engine);
   }
 
+  /* ---------- matchmaking draw ---------- */
+
   /**
-   * Animated matchmaking draw: rapid slot shuffle -> settle on the real
-   * pair -> slam-in reveal. Plays shuffleTick, matchFound and vsImpact.
+   * Build a list of { delay, tension } ticks totalling `totalBudget` ms.
+   *
+   *   Phase 1 (~42%) — fast shuffle, ~55–75ms per tick, tension 0 → 0.35
+   *   Phase 2 (~30%) — medium, gradually slowing 90 → 180ms, tension 0.35 → 0.7
+   *   Phase 3 (~28%) — heavy slow-down 220 → 720ms, tension 0.7 → 1.0
+   *
+   * Change `totalBudget` to tune the length (9000 ≈ 9.6s end-to-end).
+   */
+  _buildDrawSchedule() {
+    const totalBudget = 9000;
+    const ticks = [];
+    let elapsed = 0;
+
+    const p1End = 0.42;
+    const p2End = 0.72;
+
+    while (elapsed < totalBudget) {
+      const frac = elapsed / totalBudget;
+      let delay, tension;
+
+      if (frac < p1End) {
+        delay = 55 + Math.random() * 20;
+        tension = (frac / p1End) * 0.35;
+      } else if (frac < p2End) {
+        const t = (frac - p1End) / (p2End - p1End);
+        delay = 90 + t * 90;
+        tension = 0.35 + t * 0.35;
+      } else {
+        const t = (frac - p2End) / (1 - p2End);
+        delay = 220 + t * 500;
+        tension = 0.7 + t * 0.3;
+      }
+
+      ticks.push({ delay, tension });
+      elapsed += delay;
+    }
+
+    return { ticks, totalMs: elapsed };
+  }
+
+  /**
+   * Animated matchmaking draw:
+   *   ~9.6s of reel shuffle that decelerates, a rising suspense riser,
+   *   heartbeat thumps during the slow-down, then a slam-in VS reveal.
+   * Tapping / pressing a key during the draw skips the shuffle.
    * Resolves when the animation finishes.
    */
   async playDraw(engine, roster) {
@@ -236,45 +281,109 @@ class ArenaUI {
     const L = this.els.L, R = this.els.R;
     const inL = L.querySelector('.in'), inR = R.querySelector('.in');
     const plateL = L.querySelector('.plate'), plateR = R.querySelector('.plate');
+    const banner = this.els.drawBanner;
+
+    const reduceMotion = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     this._animating = true;
+    this._skipRequested = false;
     this.setWinEnabled(false);
-    arena.classList.remove('slam');
+    if (this.els.edit) this.els.edit.disabled = true;
+
+    arena.classList.remove('slam', 'tense');
     arena.classList.add('drawing');
     L.classList.remove('win', 'lose');
     R.classList.remove('win', 'lose');
 
     const pool = roster.length >= 2 ? roster : pair;
-    const ticks = 12;
-    const tickMs = 65;
 
-    for (let i = 0; i < ticks; i++) {
+    const showRandom = () => {
       const fa = pool[Math.floor(Math.random() * pool.length)];
       const fb = pool[Math.floor(Math.random() * pool.length)];
       inL.style.backgroundImage = `url(${fa.img})`;
       inR.style.backgroundImage = `url(${fb.img})`;
       plateL.textContent = fa.name.toUpperCase();
       plateR.textContent = fb.name.toUpperCase();
-      this.sound.shuffleTick();
-      await this._wait(tickMs);
+    };
+
+    const showReal = () => {
+      inL.style.backgroundImage = `url(${a.img})`;
+      inR.style.backgroundImage = `url(${b.img})`;
+      plateL.textContent = a.name.toUpperCase();
+      plateR.textContent = b.name.toUpperCase();
+    };
+
+    let lastBanner = '';
+    const setBanner = (text) => {
+      if (banner && text !== lastBanner) {
+        banner.textContent = text;
+        lastBanner = text;
+      }
+    };
+
+    // --- reduced-motion fast path: no long suspense, no riser ---
+    if (reduceMotion) {
+      showRandom();
+      await this._wait(40);
+      showReal();
+      arena.classList.remove('drawing');
+      this.sound.matchFound();
+      await this._wait(120);
+      arena.classList.add('slam');
+      this.sound.vsImpact();
+      await this._wait(200);
+      arena.classList.remove('slam');
+      if (this.els.edit) this.els.edit.disabled = false;
+      this._animating = false;
+      return;
     }
 
-    // Settle on the real pair.
-    inL.style.backgroundImage = `url(${a.img})`;
-    inR.style.backgroundImage = `url(${b.img})`;
-    plateL.textContent = a.name.toUpperCase();
-    plateR.textContent = b.name.toUpperCase();
+    // --- full suspense draw ---
+    const schedule = this._buildDrawSchedule();
+    const riser = this.sound.suspenseRiser(schedule.totalMs / 1000);
+
+    setBanner('FINDING OPPONENT…');
+
+    let heartbeatCount = 0;
+
+    for (const step of schedule.ticks) {
+      if (this._skipRequested) break;
+
+      showRandom();
+      this.sound.shuffleTick(step.tension);
+
+      const tense = step.tension > 0.55;
+      arena.classList.toggle('tense', tense);
+      setBanner(tense ? 'LOCKING IN…' : 'FINDING OPPONENT…');
+
+      if (step.tension > 0.7) {
+        heartbeatCount++;
+        if (heartbeatCount % 2 === 0) this.sound.heartbeat();
+      }
+
+      await this._wait(step.delay);
+    }
+
+    // If the player skipped, cut the riser short so it doesn't drone on.
+    if (this._skipRequested && riser && riser.stop) riser.stop();
+
+    // --- settle on the real pair ---
+    arena.classList.remove('tense');
+    showReal();
     arena.classList.remove('drawing');
     this.sound.matchFound();
 
-    await this._wait(160);
+    await this._wait(220);
 
-    // Slam-in reveal.
+    // --- slam-in reveal ---
     arena.classList.add('slam');
     this.sound.vsImpact();
 
     await this._wait(420);
     arena.classList.remove('slam');
+
+    if (this.els.edit) this.els.edit.disabled = false;
     this._animating = false;
   }
 
@@ -375,5 +484,12 @@ class ArenaUI {
         if (this.onToggleMute) this.onToggleMute();
       });
     });
+
+    // Skip the matchmaking draw on any tap / key during the animation.
+    const skipIfDrawing = () => {
+      if (this._animating) this._skipRequested = true;
+    };
+    document.addEventListener('pointerdown', skipIfDrawing, { passive: true });
+    document.addEventListener('keydown', skipIfDrawing);
   }
 }
