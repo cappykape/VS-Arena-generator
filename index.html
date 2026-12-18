@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VS Arena — 1v1 Tournament</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050510">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div id="rot">
+  <div class="ph">📱</div>
+  <h1>Rotate to landscape</h1>
+  <p class="hint" style="font-size:.8rem">The arena plays best sideways.</p>
+  <button class="gl gray sm" id="rotx">Play in portrait anyway</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- SETUP -->
+<main class="screen" id="setup">
+  <div class="top">
+    <h1>VS <b>ARENA</b></h1>
+    <div class="top-actions">
+      <button class="gl gray sm" id="mute" aria-label="Mute sound">🔊</button>
+      <button class="gl gold" id="done" disabled>Done</button>
+    </div>
+  </div>
+  <div class="setup-body">
+    <section class="glass form">
+      <div class="pick">
+        <label class="prev" id="prev" for="file" title="Choose photo">📷</label>
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+          <label class="gl sm gray" for="file" style="text-align:center">Choose face</label>
+          <input type="file" id="file" accept="image/*">
+          <span class="hint">Photos are cropped square, framed on the face.</span>
+        </div>
+      </div>
+      <input type="text" id="name" maxlength="18" placeholder="Fighter name" autocomplete="off">
+      <div style="display:flex;gap:8px">
+        <button class="gl" id="add" style="flex:1">Add fighter</button>
+        <button class="gl gray sm hidden" id="cancel">Cancel</button>
+      </div>
+      <div class="hint" id="msg">Add at least 2 fighters to start.</div>
+    </section>
+    <section class="glass list" id="list"></section>
+  </div>
+</main>
+
+<!-- ARENA -->
+<main class="screen hidden" id="arena">
+  <div class="bg"></div>
+  <div class="draw-banner" aria-hidden="true">FINDING OPPONENT…</div>
+  <div class="hud">
+    <button class="gl gray sm" id="edit">Edit roster</button>
+    <span class="pill" id="rnd">Round 1</span>
+    <span class="pill" id="left"></span>
+    <button class="gl gray sm" id="mute2" aria-label="Mute sound">🔊</button>
+  </div>
+  <div class="sides">
+    <div class="side L" id="L">
+      <div class="card">
+        <div class="crown">👑</div>
+        <div class="frame"><div class="in"></div></div>
+        <div class="plate">TEAM NAME</div>
+      </div>
+      <button class="gl winbtn" data-s="0">Win</button>
+    </div>
+    <div class="side R" id="R">
+      <div class="card">
+        <div class="crown">👑</div>
+        <div class="frame"><div class="in"></div></div>
+        <div class="plate">TEAM NAME</div>
+      </div>
+      <button class="gl red winbtn" data-s="1">Win</button>
+    </div>
+    <div class="vs" id="vs"><span>VS</span></div>
+  </div>
+  <div class="cta">
+    <span class="pill bye hidden" id="bye"></span>
+    <button class="gl gold main" id="go">Generate Match</button>
+  </div>
+</main>
+
+<!-- CHAMPION -->
+<main class="screen hidden" id="champ">
+  <div class="crown">👑</div>
+  <div class="frame"><div class="in" id="cimg"></div></div>
+  <h2 id="cname"></h2>
+  <div class="pill">Tournament champion</div>
+  <div class="row">
+    <button class="gl gold" id="again">Play Again</button>
+    <button class="gl gray" id="keep">Keep Roster / Restart Bracket</button>
+  </div>
+</main>
+
+<script src="js/Fighter.js"></script>
+<script src="js/BracketEngine.js"></script>
+<script src="js/SoundFX.js"></script>
+<script src="js/ArenaUI.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
